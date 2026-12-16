@@ -1,0 +1,119 @@
+name: Build unsigned iTeamTalk .ipa
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks | tail -20
+          sw_vers
+
+      - name: Find or install 7-Zip
+        id: sevenzip
+        run: |
+          set -euo pipefail
+          for c in 7zz 7z 7za; do
+            if command -v "$c" >/dev/null 2>&1; then
+              echo "SZ=$c" >> "$GITHUB_ENV"
+              "$c" i >/dev/null 2>&1 || "$c" version || true
+              echo "using existing $c"
+              exit 0
+            fi
+          done
+          brew install sevenzip || brew install p7zip
+          for c in 7zz 7z 7za; do
+            if command -v "$c" >/dev/null 2>&1; then
+              echo "SZ=$c" >> "$GITHUB_ENV"
+              echo "using installed $c"
+              exit 0
+            fi
+          done
+          echo "no 7-Zip available" >&2
+          exit 1
+
+      - name: Download TeamTalk 5 iOS SDK (Standard Edition, trial)
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 5 -o "$RUNNER_TEMP/tt5sdk.7z" \
+            "https://www.bearware.dk/teamtalksdk/v5.23a/tt5sdk_v5.23a_ios_universal.7z"
+          ls -l "$RUNNER_TEMP/tt5sdk.7z"
+
+      - name: Extract SDK
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sdk"
+          "$SZ" x -y -o"$RUNNER_TEMP/sdk" "$RUNNER_TEMP/tt5sdk.7z"
+          ls -1 "$RUNNER_TEMP/sdk"
+          ls -l "$RUNNER_TEMP/sdk/tt5sdk_v5.23a_ios_universal/Library/TeamTalk_DLL"
+
+      - name: Prepare shared scheme
+        run: |
+          set -euo pipefail
+          PROJ="$RUNNER_TEMP/sdk/tt5sdk_v5.23a_ios_universal/Client/iTeamTalk/iTeamTalk.xcodeproj"
+          mkdir -p "$PROJ/xcshareddata/xcschemes"
+          cp ci/iTeamTalk.xcscheme "$PROJ/xcshareddata/xcschemes/iTeamTalk.xcscheme"
+          xcodebuild -project "$PROJ" -list
+
+      - name: Build iTeamTalk (unsigned, device arm64)
+        run: |
+          set -euo pipefail
+          PROJECT_DIR="$RUNNER_TEMP/sdk/tt5sdk_v5.23a_ios_universal/Client/iTeamTalk"
+          xcodebuild \
+            -project "$PROJECT_DIR/iTeamTalk.xcodeproj" \
+            -scheme iTeamTalk \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package .ipa
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/iTeamTalk.app"
+          test -d "$APP"
+          plutil -p "$APP/Info.plist" | sed -n '1,60p'
+          rm -rf out && mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry iTeamTalk-unsigned.ipa Payload
+          unzip -l iTeamTalk-unsigned.ipa | head -20
+          ls -l iTeamTalk-unsigned.ipa
+          echo "BundleID: $(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")"
+          echo "ShortVersion: $(plutil -extract CFBundleShortVersionString raw "$APP/Info.plist" 2>/dev/null || true)"
+          echo "MinOS: $(plutil -extract MinimumOSVersion raw "$APP/Info.plist" 2>/dev/null || true)"
+
+      - name: Upload .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iTeamTalk-unsigned-ipa
+          path: out/iTeamTalk-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Also save build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            ${{ runner.temp }}/dd/Logs/Build/*.xcactivitylog
+          if-no-files-found: ignore
+          retention-days: 7
