@@ -6,4 +6,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: bash youtube-korean/ci/build.sh
       - uses: actions/upload-artifact@v4
-        with: {name: ipa, path: YouTubeKorean.ipa}
+        with: {name: ipa, path: youtube-korean/YouTubeKorean.ipa}

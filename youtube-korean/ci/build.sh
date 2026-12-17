@@ -3,6 +3,10 @@
 # GitHub Actions macos-15 러너에서 실행한다. 결과물: YouTubeKorean.ipa
 set -euo pipefail
 
+# 이 스크립트가 있는 폴더의 상위(=앱 소스 폴더)에서 빌드한다
+cd "$(cd "$(dirname "$0")/.." && pwd)"
+echo "WORKDIR=$(pwd)"
+
 echo "== Xcode =="
 xcodebuild -version || true
 
@@ -25,7 +29,7 @@ xcodebuild \
   DEVELOPMENT_TEAM="" \
   build
 
-APP_PATH="$(find build/Build/Products -maxdepth 2 -name 'YouTubeKorean.app' -type d | head -n 1)"
+APP_PATH="$(find build -maxdepth 6 -name 'YouTubeKorean.app' -type d | head -n 1)"
 if [ -z "${APP_PATH}" ]; then
   echo "!! 앱 번들을 찾지 못했습니다"
   find build -maxdepth 5 -name "*.app" -type d || true
