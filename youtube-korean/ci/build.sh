@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 한국어 유튜브 iOS 앱(.ipa) 무서명 빌드 스크립트
-# GitHub Actions macos-15 러너에서 실행한다.
+# GitHub Actions macos-15 러너에서 실행한다. 결과물: YouTubeKorean.ipa
 set -euo pipefail
 
 echo "== Xcode =="
@@ -57,10 +57,3 @@ ls -lh YouTubeKorean.ipa
 
 echo "== IPA contents =="
 unzip -l YouTubeKorean.ipa | head -n 40
-
-echo "== Upload as release asset =="
-TAG="build-$(date -u +%Y%m%d-%H%M%S)"
-gh release create "${TAG}" YouTubeKorean.ipa \
-  --title "YouTubeKorean .ipa (${TAG})" \
-  --notes "한국어 유튜브 앱 무서명 .ipa (VoiceOver 지원). 커밋 ${GITHUB_SHA:-unknown}"
-echo "RELEASE_TAG=${TAG}"
