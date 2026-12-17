@@ -1,0 +1,42 @@
+name: YouTubeKorean
+options:
+  bundleIdPrefix: com.junghosun
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+targets:
+  YouTubeKorean:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+    settings:
+      base:
+        INFOPLIST_FILE: Support/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        PRODUCT_BUNDLE_IDENTIFIER: com.junghosun.youtube
+        PRODUCT_NAME: YouTubeKorean
+        TARGETED_DEVICE_FAMILY: "1"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SUPPORTS_MACCATALYST: "NO"
+        ONLY_ACTIVE_ARCH: "NO"
+schemes:
+  YouTubeKorean:
+    build:
+      targets:
+        YouTubeKorean: all
+    run:
+      config: Release
+    archive:
+      config: Release
